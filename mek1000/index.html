@@ -30,7 +30,7 @@
   .nav { display: flex; gap: 4px; margin-left: auto; }
   .nav a { text-decoration: none; color: var(--muted); font-size: .92rem; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
   .nav a.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
-  @media (max-width: 560px) { .nav a { padding: 6px 7px; font-size: .85rem; } .brand small { display: none; } }
+  @media (max-width: 560px) { .nav a { padding: 6px 6px; font-size: .82rem; } .brand span { display: none; } .nav { gap: 0; } }
   main { max-width: 860px; margin: 0 auto; padding: 20px 16px 80px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; margin-bottom: 14px; }
   h1 { font-size: 1.55rem; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.01em; }
@@ -132,6 +132,23 @@
   .modal { background: var(--card); border-radius: 14px; padding: 20px; max-width: 400px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
   .modal .row button { flex: 1; justify-content: center; }
   .typesel { flex: 1; min-width: 0; font: inherit; font-size: .95rem; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .kpi b { display: block; font-size: 1.6rem; line-height: 1.1; letter-spacing: -.01em; }
+  .kpi span { font-size: .8rem; color: var(--muted); }
+  table.st { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  table.st th { text-align: left; font-size: .75rem; color: var(--muted); font-weight: 600; padding: 6px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.st td { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.st .barcell { width: 45%; }
+  table.st td.n, table.st th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 560px) { table.st { font-size: .8rem; } table.st th, table.st td { padding: 6px 3px; } table.st .barcell { width: 26% !important; } table.st td.n { padding-left: 2px; } .card:has(table.st) { overflow-x: auto; } }
+  .wrapx { overflow-x: auto; }
+  .trend { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 8px 0 0; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+  .trend div { flex: 1; max-width: 42px; border-radius: 6px 6px 0 0; position: relative; min-height: 3px; }
+  .trend div span { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: .7rem; color: var(--muted); white-space: nowrap; }
+  .exchips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .exchips span { font-size: .72rem; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
   .hidden { display: none !important; }
   @media print {
     .top, .noprint, .actions, .grade, button { display: none !important; }
@@ -149,6 +166,7 @@
     <a href="#eksamen" data-k="eksamen">Eksamen</a>
     <a href="#ov" data-k="ov">Øv</a>
     <a href="#oppskrifter" data-k="oppskrifter">Oppskrifter</a>
+    <a href="#stat" data-k="stat">Statistikk</a>
   </nav>
 </div></div>
 <main id="view"></main>
@@ -311,7 +329,7 @@ function forside() {
         el("div", { class: "go" }, "Slå opp →"))),
     el("div", { class: "card" },
       el("div", { class: "row", style: "margin-bottom:6px" }, el("h2", { style: "margin:0" }, "Din oversikt"), el("span", { class: "spacer" }),
-        last ? el("span", { class: "small muted" }, `Siste øvingseksamen: ${last.pct} %`) : null),
+        el("a", { href: "#stat", class: "small" }, "Full statistikk →")),
       el("p", { class: "small muted" }, "Sortert etter hvor ofte typen kommer på eksamen. Trykk på en type for å øve på den."),
       el("div", { class: "mlist" }, [...TYPES].sort((a, b) => b.freq - a.freq).map(t => {
         const m = mastery(t.id);
@@ -515,6 +533,71 @@ function oppskrift(id) {
       t.oppg.map(([k, nr, s]) => el("div", { style: "padding:8px 0;border-top:1px solid var(--line)" }, el("div", { class: "small muted" }, `${EXN[k]}, oppgave ${nr}`), tx("div", s)))));
 }
 
+// =====================================================================  STATISTIKK
+function statistikk() {
+  const all = TYPES.flatMap(t => (S.res[t.id] || []).map(r => ({ ...r, id: t.id })));
+  const n = all.length;
+  const selv = all.filter(r => r.v === 2).length, delv = all.filter(r => r.v === 1).length, feil = all.filter(r => r.v === 0).length;
+  const ex = S.exams;
+  const snitt = ex.length ? Math.round(ex.slice(-3).reduce((s, e) => s + e.pct, 0) / Math.min(3, ex.length)) : null;
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  const col = p => p >= 80 ? "var(--ok)" : p >= 45 ? "var(--mid)" : "var(--bad)";
+  const bar = p => el("div", { class: "bar", style: "min-width:70px" }, el("div", { style: `width:${Math.max(p, 3)}%;background:${col(p)}` }));
+
+  // per emne (gruppe)
+  const grp = GROUPS.map(g => {
+    const rs = all.filter(r => T[r.id].group === g);
+    return { g, n: rs.length, p: rs.length ? Math.round(100 * rs.reduce((s, r) => s + r.v, 0) / (2 * rs.length)) : null };
+  });
+  // per type
+  const rows = TYPES.map(t => {
+    const rs = S.res[t.id] || [];
+    const m = mastery(t.id);
+    return { t, n: rs.length, s: rs.filter(r => r.v === 2).length, d: rs.filter(r => r.v === 1).length, f: rs.filter(r => r.v === 0).length, m };
+  }).sort((a, b) => (a.m === null) - (b.m === null) || (a.m ?? 0) - (b.m ?? 0) || b.t.freq - a.t.freq);
+
+  const nOppg = TYPES.reduce((s, t) => s + t.varianter.length + 1, 0);
+  show(
+    el("h1", { style: "margin:6px 0 14px" }, "Statistikk"),
+    el("div", { class: "kpis" },
+      el("div", { class: "kpi" }, el("b", {}, n), el("span", {}, "oppgaver rettet")),
+      el("div", { class: "kpi" }, el("b", { style: n ? `color:${col(pct(selv, n))}` : "" }, n ? pct(selv, n) + " %" : "–"), el("span", {}, "klarte selv")),
+      el("div", { class: "kpi" }, el("b", {}, ex.length), el("span", {}, "øvingseksamener")),
+      el("div", { class: "kpi" }, el("b", { style: snitt !== null ? `color:${col(snitt)}` : "" }, snitt !== null ? snitt + " %" : "–"), el("span", {}, ex.length > 1 ? `snitt siste ${Math.min(3, ex.length)} eksamener` : "siste eksamen"))),
+    n ? el("div", { class: "card" },
+      el("h2", {}, "Per emne"),
+      el("p", { class: "small muted" }, "Andel poeng: klarte selv = 1, med hint/delvis = ½, klarte ikke = 0. Svakeste først."),
+      el("table", { class: "st" }, el("tbody", {}, [...grp].filter(x => x.n).sort((a, b) => a.p - b.p).map(x =>
+        el("tr", {}, el("td", {}, x.g), el("td", { class: "barcell" }, bar(x.p)), el("td", { class: "n" }, x.p + " %"), el("td", { class: "n small muted" }, x.n + " oppg.")))))) : null,
+    el("div", { class: "card" },
+      el("h2", {}, "Per oppgavetype"),
+      el("p", { class: "small muted" }, n ? "Svakeste typer øverst. Trykk på en rad for å øve på typen." : "Når du har rettet noen oppgaver, ser du her hvordan det går med hver type."),
+      el("div", { class: "wrapx" }, el("table", { class: "st" },
+        el("thead", {}, el("tr", {}, el("th", {}, "Type"), el("th", { class: "n" }, "Forsøk"), el("th", { class: "n", title: "Klarte selv" }, "✓"), el("th", { class: "n", title: "Med hint / delvis" }, "½"), el("th", { class: "n", title: "Klarte ikke" }, "✗"), el("th", {}, "Nivå"))),
+        el("tbody", {}, rows.map(r => el("tr", { style: "cursor:pointer", onclick: () => go("ov/" + r.t.id) },
+          el("td", {}, r.t.title), el("td", { class: "n" }, r.n || "–"), el("td", { class: "n", style: "color:var(--ok)" }, r.n ? r.s : ""),
+          el("td", { class: "n", style: "color:var(--mid)" }, r.n ? r.d : ""), el("td", { class: "n", style: "color:var(--bad)" }, r.n ? r.f : ""), el("td", {}, levelEl(r.t.id)))))))),
+    ex.length ? el("div", { class: "card" },
+      el("h2", {}, "Øvingseksamener"),
+      el("div", { class: "trend" }, ex.slice(-12).map(e => el("div", { style: `height:${Math.max(e.pct, 2)}%;background:${col(e.pct)}`, title: e.dato }, el("span", {}, e.pct + "%")))),
+      el("p", { class: "small muted" }, ex.length > 12 ? "De siste 12 øvingseksamenene." : "Utvikling fra første til siste øvingseksamen."),
+      el("table", { class: "st" }, el("thead", {}, el("tr", {}, el("th", {}, "Dato"), el("th", { class: "n" }, "Resultat"), el("th", { class: "n" }, "✓ / ½ / ✗"), el("th", { class: "n" }, "Tid"))),
+        el("tbody", {}, [...ex].reverse().map(e => {
+          const o = e.oppg || [];
+          return el("tr", {}, el("td", {}, e.dato), el("td", { class: "n" }, el("b", { style: `color:${col(e.pct)}` }, e.pct + " %")),
+            el("td", { class: "n" }, `${o.filter(x => x.g === 2).length} / ${o.filter(x => x.g === 1).length} / ${o.filter(x => x.g === 0).length}`), el("td", { class: "n" }, fmt(e.tid)));
+        })))) : null,
+    el("div", { class: "card" },
+      el("h2", {}, "Om oppgavebanken"),
+      el("p", {}, `${nOppg} oppgaver fordelt på ${TYPES.length} oppgavetyper, bygget på ${DATA.exams.length} eksamenssett med løsningsforslag: ` + DATA.exams.map(([, nm]) => nm).join(", ") + "."),
+      el("p", { class: "small muted" }, "Hver type har ett gjennomregnet eksempel fra en ekte eksamen og en rekke varianter med nye tall. Alle svar er kontrollert automatisk."),
+      el("div", { class: "wrapx" }, el("table", { class: "st" },
+        el("thead", {}, el("tr", {}, el("th", {}, "Oppgavetype"), el("th", { class: "n" }, "Oppgaver"), el("th", {}, "Kom på eksamen"))),
+        el("tbody", {}, [...TYPES].sort((a, b) => b.freq - a.freq).map(t => el("tr", {},
+          el("td", {}, t.title), el("td", { class: "n" }, t.varianter.length + 1),
+          el("td", {}, el("div", { class: "exchips" }, DATA.exams.filter(([k]) => t.refs[k]).map(([k, nm]) => el("span", { title: "Oppgave " + t.refs[k] }, nm)))))))))));
+}
+
 // =====================================================================  ruting
 function route() {
   clearInterval(timerId);
@@ -524,6 +607,7 @@ function route() {
   if (k === "eksamen") eksamen();
   else if (k === "ov") ov(arg && T[arg] ? arg : null);
   else if (k === "oppskrifter") oppskrifter();
+  else if (k === "stat") statistikk();
   else if (k === "oppskrift" && T[arg]) oppskrift(arg);
   else forside();
   window.scrollTo(0, 0);
